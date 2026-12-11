@@ -14,6 +14,8 @@ scene.background = new THREE.Color(0x9baeb1);
 scene.fog = new THREE.Fog(0x9baeb1, 85, 205);
 const camera = new THREE.PerspectiveCamera(76, innerWidth/innerHeight, .1, 240);
 camera.rotation.order = 'YXZ';
+scene.add(camera); // Required so the first-person view model attached to the camera is rendered.
+const mat = (c, r=1) => new THREE.MeshStandardMaterial({color:c, roughness:r});
 
 // First-person weapon model: visible hands, receiver, magazine and weapon-specific attachments.
 const viewModel=new THREE.Group();
@@ -73,7 +75,6 @@ sun.shadow.mapSize.set(2048,2048);
 Object.assign(sun.shadow.camera,{left:-95,right:95,top:95,bottom:-95});
 scene.add(sun);
 
-const mat = (c, r=1) => new THREE.MeshStandardMaterial({color:c, roughness:r});
 // Procedural tiling materials: generated locally, so the map has texture without external assets.
 function proceduralTexture(base, speckle, count=1800, size=512){
  const c=document.createElement('canvas');c.width=c.height=size;const ctx=c.getContext('2d');
