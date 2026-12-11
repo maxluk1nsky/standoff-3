@@ -400,6 +400,7 @@ function damageBot(bot,amount,killer='Игрок'){
   if(bot.team==='red'){scoreBlue++;player.kills++;player.credits+=300;addFeed(`${killer} ➜ ${bot.id}`)}
   else {scoreRed++;addFeed(`${bot.id} ➜ союзник`)}
   selectSlot(1);updateHUD();renderBoard();
+window.dispatchEvent(new Event('arena-ready'));
   if(scoreBlue>=10||scoreRed>=10){
    round++;scoreBlue=0;scoreRed=0;player.credits+=800;
    toast(`Раунд ${round}`);resetMatchActors();updateHUD();
@@ -605,7 +606,14 @@ document.addEventListener('mousemove',e=>{if(!locked)return;player.yaw-=e.moveme
 document.addEventListener('mousedown',e=>{if(e.button===0)playerShoot()});
 document.addEventListener('pointerlockchange',()=>{locked=document.pointerLockElement===canvas});
 canvas.addEventListener('click',()=>{if(started&&!locked&&!shopOpen)canvas.requestPointerLock()});
-$('#play').onclick=()=>{$('#start').classList.add('hidden');started=true;canvas.requestPointerLock();toast('Уничтожь 10 противников, чтобы выиграть раунд')};
+$('#play').onclick=()=>{
+ if(!renderer || !scene || !camera){toast('Игра ещё загружается');return;}
+ started=true;
+ updatePlayer(0);
+ $('#start').classList.add('hidden');
+ canvas.requestPointerLock();
+ toast('Матч начался · Уничтожь 10 противников');
+};
 
 const clock=new THREE.Clock();
 function animate(){
@@ -620,3 +628,4 @@ function animate(){
 animate();
 addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)});
 selectSlot(1);updateHUD();renderBoard();
+window.dispatchEvent(new Event('arena-ready'));

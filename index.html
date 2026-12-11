@@ -67,6 +67,39 @@
   </section>
 
   <div id="toast"></div>
+  <div id="loadStatus" role="status" aria-live="polite">
+    <span class="load-dot"></span><span id="loadText">ЗАГРУЗКА ИГРЫ…</span>
+    <div class="load-track"><i id="loadBar"></i></div>
+  </div>
+  <script>
+    (() => {
+      const status = document.getElementById('loadStatus');
+      const text = document.getElementById('loadText');
+      const bar = document.getElementById('loadBar');
+      let ready = false;
+      window.addEventListener('arena-ready', () => {
+        ready = true; status.classList.add('ready');
+        text.textContent = 'ИГРА ЗАГРУЖЕНА · НАЖМИ «НАЧАТЬ МАТЧ»';
+        bar.style.width = '100%';
+      });
+      window.addEventListener('error', (e) => {
+        if (ready) return;
+        status.classList.add('failed');
+        text.textContent = 'ОШИБКА ЗАПУСКА: ' + (e.message || 'не удалось загрузить игру');
+      });
+      window.addEventListener('unhandledrejection', (e) => {
+        if (ready) return;
+        status.classList.add('failed');
+        text.textContent = 'ОШИБКА ЗАГРУЗКИ 3D: ' + String(e.reason || 'проверь интернет');
+      });
+      setTimeout(() => {
+        if (!ready && !status.classList.contains('failed')) {
+          status.classList.add('failed');
+          text.textContent = 'ДОЛГО НЕТ ЗАГРУЗКИ — ПРОВЕРЬ ИНТЕРНЕТ И ЗАПУСК ЧЕРЕЗ СЕРВЕР';
+        }
+      }, 15000);
+    })();
+  </script>
   <script type="module" src="script.js"></script>
 </body>
 </html>
