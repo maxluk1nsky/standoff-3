@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+  <title>Sandstone Arena — 5 на 5</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main id="game-wrap">
+    <canvas id="game" aria-label="Игровая арена"></canvas>
+
+    <header id="hud">
+      <div class="team blue-team"><span class="team-name">СИНИЕ</span><strong id="blue-score">0</strong><div id="blue-players" class="players"></div></div>
+      <div id="round-info"><b>ARENA 5 × 5</b><small id="round-status">РАУНД 1 · ИГРА ИДЁТ</small></div>
+      <div class="team red-team"><span class="team-name">КРАСНЫЕ</span><strong id="red-score">0</strong><div id="red-players" class="players"></div></div>
+    </header>
+
+    <section id="bottom-hud">
+      <div class="weapon-panel"><div class="weapon-icon">✦</div><div><b id="weapon-name">Импульсный бластер</b><small>ЭНЕРГЕТИЧЕСКОЕ ОРУЖИЕ</small></div></div>
+      <div class="ammo"><strong id="ammo">12</strong><span>/ <span id="reserve">48</span></span><small>ЗАРЯДЫ</small></div>
+      <div class="health"><strong id="health">100</strong><small>ЭНЕРГИЯ</small><div class="health-bar"><i id="health-fill"></i></div></div>
+      <button id="reload" class="hud-button">ПЕРЕЗАРЯДКА <kbd>R</kbd></button>
+      <button id="shop-open" class="hud-button">МАГАЗИН <kbd>B</kbd></button>
+    </section>
+
+    <div id="crosshair">+</div>
+    <div id="toast" aria-live="polite"></div>
+
+    <section id="shop" class="overlay hidden">
+      <div class="dialog">
+        <button class="x" id="shop-close">×</button>
+        <p class="eyebrow">АРСЕНАЛ · МЕНЮ СНАРЯЖЕНИЯ</p>
+        <h1>Магазин</h1>
+        <p class="muted">Покупай фантазийные улучшения за очки раунда. Это аркадное энергетическое снаряжение.</p>
+        <div class="shop-grid">
+          <article class="shop-card"><div class="shop-art">✦</div><h3>Импульсный бластер</h3><p>Сбалансированный зарядный модуль.</p><b>Бесплатно</b><button data-buy="starter">ЭКИПИРОВАТЬ</button></article>
+          <article class="shop-card"><div class="shop-art">✧</div><h3>Двойной импульс</h3><p>Больше зарядов в магазине.</p><b>250 очков</b><button data-buy="double">КУПИТЬ</button></article>
+          <article class="shop-card"><div class="shop-art">⬡</div><h3>Усиленный щит</h3><p>Дополнительная энергия защиты.</p><b>200 очков</b><button data-buy="shield">КУПИТЬ</button></article>
+          <article class="shop-card"><div class="shop-art">⟳</div><h3>Быстрая зарядка</h3><p>Сокращает время перезарядки.</p><b>150 очков</b><button data-buy="quick">КУПИТЬ</button></article>
+        </div>
+        <footer>ТВОИ ОЧКИ: <b id="credits">500</b></footer>
+      </div>
+    </section>
+
+    <section id="start-screen" class="overlay">
+      <div class="dialog start-dialog">
+        <p class="eyebrow">ОНЛАЙН-АРЕНА · ТРЕНИРОВКА С БОТАМИ</p>
+        <h1>Sandstone<br><span>Arena</span></h1>
+        <p>Команда синих: ты и 4 союзника. Команда красных: 5 соперников под управлением ИИ.</p>
+        <ul><li>WASD — движение</li><li>Мышь — направление импульса</li><li>ЛКМ или пробел — выстрел</li><li>R — перезарядка · B — магазин</li></ul>
+        <button id="start" class="primary">НАЧАТЬ МАТЧ</button>
+        <small>Аркадная игра с вымышленными энергетическими снарядами.</small>
+      </div>
+    </section>
+
+    <div id="death-screen" class="overlay hidden"><div class="dialog death-dialog"><div class="big-skull">☠</div><h2>ТЫ ВЫБЫЛ</h2><p>Возвращение в раунд через <b id="respawn-count">3</b></p></div></div>
+    <div id="end-screen" class="overlay hidden"><div class="dialog"><p class="eyebrow">МАТЧ ЗАВЕРШЁН</p><h1 id="winner">ПОБЕДА!</h1><p id="final-score"></p><button id="again" class="primary">ИГРАТЬ ЕЩЁ</button></div></div>
+    <div id="help">WASD движение · мышь прицел · ЛКМ выстрел · R перезарядка · B магазин</div>
+  </main>
+  <script src="script.js"></script>
+</body>
+</html>
