@@ -11,15 +11,66 @@ renderer.outputColorSpace = THREE.SRGBColorSpace;
 
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x9baeb1);
-scene.fog = new THREE.Fog(0x9baeb1, 48, 118);
-const camera = new THREE.PerspectiveCamera(76, innerWidth/innerHeight, .1, 120);
+scene.fog = new THREE.Fog(0x9baeb1, 85, 205);
+const camera = new THREE.PerspectiveCamera(76, innerWidth/innerHeight, .1, 240);
 camera.rotation.order = 'YXZ';
+
+// First-person weapon model: visible hands, receiver, magazine and weapon-specific attachments.
+const viewModel=new THREE.Group();
+camera.add(viewModel);
+viewModel.position.set(.34,-.31,-.62);
+const vmSleeve=mat(0x263e50), vmGlove=mat(0x34383b), vmMetal=mat(0x242a30,.42), vmMetal2=mat(0x596168,.38);
+function vmBox(parent,w,h,d,x,y,z,material){
+ const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),material);m.position.set(x,y,z);parent.add(m);return m;
+}
+function buildViewWeapon(name){
+ while(viewModel.children.length)viewModel.remove(viewModel.children[0]);
+ const arm=new THREE.Group();viewModel.add(arm);
+ const sleeve=new THREE.Mesh(new THREE.CylinderGeometry(.105,.14,.48,8),vmSleeve);
+ sleeve.rotation.x=Math.PI/2;sleeve.rotation.z=-.22;sleeve.position.set(-.19,-.13,.14);arm.add(sleeve);
+ const glove=new THREE.Mesh(new THREE.SphereGeometry(.105,8,7),vmGlove);
+ glove.scale.set(1,.8,1.35);glove.position.set(-.02,-.04,-.24);arm.add(glove);
+ const weapon=new THREE.Group();arm.add(weapon);
+ if(name==='KNIFE'){
+  vmBox(weapon,.10,.10,.28,.05,-.08,-.28,vmGlove);
+  vmBox(weapon,.055,.07,.45,.05,-.08,-.64,vmMetal2);
+  const blade=new THREE.Mesh(new THREE.BoxGeometry(.045,.035,.43),new THREE.MeshStandardMaterial({color:0xb8c3c9,metalness:.7,roughness:.25}));
+  blade.position.set(.05,-.07,-1.02);weapon.add(blade);
+  vmBox(weapon,.05,.025,.34,.05,-.045,-1.04,vmMetal2);
+ }else if(name==='P250'){
+  vmBox(weapon,.17,.15,.38,.04,.01,-.42,vmMetal);
+  vmBox(weapon,.12,.27,.12,.04,-.18,-.34,vmMetal2);
+  vmBox(weapon,.055,.24,.11,.04,-.17,-.35,vmMetal);
+  vmBox(weapon,.11,.09,.16,.04,-.11,-.18,vmGlove);
+  vmBox(weapon,.055,.06,.36,.04,.02,-.72,vmMetal2);
+ }else{
+  const sniper=name==='AWP';
+  const scale=sniper?1.18:1;
+  vmBox(weapon,.17,.17,.76*scale,.04,.01,-.53,vmMetal);
+  vmBox(weapon,.085,.085,.62*scale,.04,.02,-1.17,vmMetal2);
+  vmBox(weapon,.13,.14,.3,.04,-.02,-.12,vmSleeve);
+  vmBox(weapon,.11,.27,.16,.04,-.19,-.48,vmMetal);
+  vmBox(weapon,.12,.11,.28,.04,-.04,-.05,vmGlove);
+  // Foregrip and handguard on weapons that support a front grip.
+  if(name==='AKR'||name==='M4'||name==='SMG'){
+   vmBox(weapon,.12,.18,.13,.04,-.13,-.83,vmGlove);
+   vmBox(weapon,.21,.08,.28,.04,.13,-.82,vmMetal);
+   if(name==='M4')vmBox(weapon,.075,.16,.13,.04,.16,-.54,vmMetal2);
+  }
+  if(sniper){
+   vmBox(weapon,.12,.12,.38,.04,.2,-.55,vmMetal2);
+   vmBox(weapon,.22,.11,.1,.04,.2,-.56,vmMetal);
+  }
+ }
+ arm.position.set(0,0,0);
+}
+
 
 scene.add(new THREE.HemisphereLight(0xe8f2ff, 0x806044, 1.8));
 const sun = new THREE.DirectionalLight(0xffdfb1, 2.4);
 sun.position.set(-18, 28, 12); sun.castShadow = true;
 sun.shadow.mapSize.set(2048,2048);
-Object.assign(sun.shadow.camera,{left:-40,right:40,top:40,bottom:-40});
+Object.assign(sun.shadow.camera,{left:-95,right:95,top:95,bottom:-95});
 scene.add(sun);
 
 const mat = (c, r=1) => new THREE.MeshStandardMaterial({color:c, roughness:r});
@@ -37,13 +88,16 @@ function proceduralTexture(base, speckle, count=1800, size=512){
  const tex=new THREE.CanvasTexture(c);tex.wrapS=tex.wrapT=THREE.RepeatWrapping;tex.colorSpace=THREE.SRGBColorSpace;return tex;
 }
 const sandTex=proceduralTexture('#b99668','#6f5639',4200), plasterTex=proceduralTexture('#c9a77d','#806344',2400), stoneTex=proceduralTexture('#92775a','#443a30',1800), woodTex=proceduralTexture('#765338','#2d2118',1500);
-sandTex.repeat.set(8,8);plasterTex.repeat.set(2,2);stoneTex.repeat.set(2,2);woodTex.repeat.set(1,2);
+sandTex.repeat.set(18,18);plasterTex.repeat.set(3,3);stoneTex.repeat.set(3,3);woodTex.repeat.set(2,3);
+const brickTex=proceduralTexture('#a77c59','#523c2b',3600);
+brickTex.repeat.set(4,3);
 const mats={
  sand:new THREE.MeshStandardMaterial({map:sandTex,color:0xffffff,roughness:1}),
  stone:new THREE.MeshStandardMaterial({map:plasterTex,color:0xffffff,roughness:.96}),
  pale:new THREE.MeshStandardMaterial({map:plasterTex,color:0xe1c49b,roughness:.96}),
  dark:new THREE.MeshStandardMaterial({map:stoneTex,color:0xffffff,roughness:1}),
  crate:new THREE.MeshStandardMaterial({map:woodTex,color:0xffffff,roughness:1}),
+ brick:new THREE.MeshStandardMaterial({map:brickTex,color:0xffffff,roughness:.98}),
  blue:mat(0x2679b8),red:mat(0xb83d35),skin:mat(0xd3a47e),black:mat(0x20252b)
 };
 const obstacles=[];
@@ -66,11 +120,11 @@ function arch(x,z,width=5,height=4,depth=1,axis='z'){
  }
 }
 // Sandstone-inspired arena: open central courtyard, long lane, market alley and two raised site courtyards.
-const floor=new THREE.Mesh(new THREE.PlaneGeometry(100,100),mats.sand);floor.rotation.x=-Math.PI/2;floor.receiveShadow=true;scene.add(floor);
+const floor=new THREE.Mesh(new THREE.PlaneGeometry(180,180),mats.sand);floor.rotation.x=-Math.PI/2;floor.receiveShadow=true;scene.add(floor);
 // Perimeter walls and corner towers.
-block(0,2.8,-50,100,5.6,1.6,mats.stone);block(0,2.8,50,100,5.6,1.6,mats.stone);
-block(-50,2.8,0,1.6,5.6,100,mats.stone);block(50,2.8,0,1.6,5.6,100,mats.stone);
-for(const [x,z] of [[-46,-46],[46,-46],[-46,46],[46,46]]){
+block(0,2.8,-90,180,5.6,1.6,mats.stone);block(0,2.8,90,180,5.6,1.6,mats.stone);
+block(-90,2.8,0,1.6,5.6,180,mats.stone);block(90,2.8,0,1.6,5.6,180,mats.stone);
+for(const [x,z] of [[-86,-86],[86,-86],[-86,86],[86,86]]){
  block(x,3,z,5,6,5,mats.pale);roof(x,z,5.8,5.8,6.15,mats.dark);
  for(let k=-1;k<=1;k++)block(x+k*1.35,4.2,z-2.56,.55,1.2,.25,mats.dark,false);
 }
@@ -172,15 +226,37 @@ for(let i=0;i<18;i++){
  const crate=block(x,.55,z,1.1,1.1,1.1,mats.crate);
  if(i%2===0)block(x,.9,z,1.16,.12,1.16,mats.dark,false);
 }
-// Team compounds at opposite ends; central gates are open and spawn pads are kept clear.
-for(const side of [-1,1]){
- const z=side*45;
- block(-17,1.7,z,1,3.4,12,mats.stone);block(17,1.7,z,1,3.4,12,mats.stone);
- block(0,2.2,side*49,34,4.4,1,mats.stone);
- block(-17,2.3,side*39,1,4.6,1,mats.dark,false);block(17,2.3,side*39,1,4.6,1,mats.dark,false);
- // Colored team banner on the back wall.
- block(0,3.3,side*48.35,5,1.5,.12,side===1?mats.blue:mats.red,false);
+// Outer neighbourhood: broad, readable streets, detached houses and open courtyards.
+house(-61,-47,13,11,5.5);house(61,-47,13,11,5.5);
+house(-61,47,13,11,5.5);house(61,47,13,11,5.5);
+house(-66,-15,11,13,5);house(66,-15,11,13,5);
+house(-66,15,11,13,5);house(66,15,11,13,5);
+house(-42,-62,12,10,4.8);house(42,-62,12,10,4.8);
+house(-42,62,12,10,4.8);house(42,62,12,10,4.8);
+// Long low perimeter buildings and open fence courtyards add cover without creating a maze.
+for(const [x,z,w,d] of [[-27,-62,17,8],[27,-62,17,8],[-27,62,17,8],[27,62,17,8]]){
+ block(x,2.1,z,w,4.2,d,mats.stone);
+ roof(x,z,w+.5,d+.5,4.35,mats.dark);
+ for(let j=-1;j<=1;j++)block(x+j*4,2.6,z-d/2-.08,1.25,1.3,.16,windowMat,false);
 }
+fenceLine(-78,-55,-58,-55);fenceLine(58,-55,78,-55);
+fenceLine(-78,55,-58,55);fenceLine(58,55,78,55);
+// Two clearly marked rectangular team spawn pads. Spawn positions are confined to these pads.
+function spawnPad(team,z){
+ const color=team==='blue'?0x167ed0:0xc52c2c;
+ const glow=new THREE.MeshBasicMaterial({color,transparent:true,opacity:.22,side:THREE.DoubleSide});
+ const pad=new THREE.Mesh(new THREE.PlaneGeometry(30,18),glow);
+ pad.rotation.x=-Math.PI/2;pad.position.set(0,.035,z);scene.add(pad);
+ const edgeMat=mat(color,.7);
+ block(0,.18,z-9,30,.3,.45,edgeMat,false);
+ block(0,.18,z+9,30,.3,.45,edgeMat,false);
+ block(-15,.18,z, .45,.3,18,edgeMat,false);
+ block(15,.18,z, .45,.3,18,edgeMat,false);
+ // Large team-coloured backboard and simple team label.
+ block(0,2.2,z+(team==='blue'?9.5:-9.5),12,3.8,.65,team==='blue'?mats.blue:mats.red,false);
+ for(let x=-12;x<=12;x+=4)block(x,1.25,z+(team==='blue'?8.1:-8.1),.18,2.5,.18,mats.dark,false);
+}
+spawnPad('blue',76);spawnPad('red',-76);
 
 const player = {pos:new THREE.Vector3(-26,0,25),yaw:0,pitch:0,hp:100,armor:50,alive:true,credits:800,kills:0,deaths:0};
 const key = {};
@@ -188,7 +264,10 @@ let locked=false, started=false, scoreBlue=0, scoreRed=0, round=1;
 let tabOpen=false, shopOpen=false;
 const raycaster = new THREE.Raycaster();
 const bots=[];
-const teamSpawns={blue:[[-10,43],[-5,45],[0,43],[5,45],[10,43]],red:[[-10,-43],[-5,-45],[0,-43],[5,-45],[10,-43]]};
+const teamSpawns={
+ blue:[[-10,72],[-5,76],[0,72],[5,76],[10,72],[0,80]],
+ red:[[-10,-72],[-5,-76],[0,-72],[5,-76],[10,-72],[0,-80]]
+};
 
 function makeCharacter(team){
  const group=new THREE.Group();
@@ -241,24 +320,23 @@ function isBlocked(x,z,r=.55){
   const pz=Math.max(o.z-o.hz,Math.min(z,o.z+o.hz));
   if((x-px)**2+(z-pz)**2<r*r)return true;
  }
- return Math.abs(x)>47||Math.abs(z)>47;
+ return Math.abs(x)>87||Math.abs(z)>87;
 }
 function randomSafePosition(team='blue', avoidPlayer=true){
- // Each team has a dedicated, opposite-end deployment zone. Respawns never use midfield.
- const sign=team==='red'?-1:1;
- const pads=teamSpawns[team||'blue'];
- for(let attempt=0;attempt<400;attempt++){
-  const base=pads[Math.floor(Math.random()*pads.length)];
-  const x=THREE.MathUtils.clamp(base[0]+(Math.random()-.5)*3.2,-13,13);
-  const rawZ=base[1]+(Math.random()-.5)*2.4;
-  const z=sign===1?THREE.MathUtils.clamp(rawZ,39,47):THREE.MathUtils.clamp(rawZ,-47,-39);
-  if(isBlocked(x,z,.85))continue;
+ // Every team is restricted to its own marked rectangular deployment zone.
+ const isBlue=team!=='red';
+ const cx=0, cz=isBlue?76:-76;
+ for(let attempt=0;attempt<500;attempt++){
+  const x=cx+(Math.random()-.5)*24;
+  const z=cz+(Math.random()-.5)*12;
+  if(isBlocked(x,z,.9))continue;
   if(avoidPlayer&&player.alive&&Math.hypot(x-player.pos.x,z-player.pos.z)<3.5)continue;
   let crowded=false;
   for(const b of bots){if(b.alive&&Math.hypot(x-b.g.position.x,z-b.g.position.z)<2.2){crowded=true;break;}}
   if(!crowded)return new THREE.Vector3(x,0,z);
  }
- return new THREE.Vector3(0,0,sign*43);
+ // Fixed safe fallback remains inside the correct team's own rectangle.
+ return new THREE.Vector3(isBlue?-10:10,0,isBlue?72:-72);
 }
 function hasLOS(from,to){
  const a=from.clone();a.y+=1.3;
@@ -429,12 +507,12 @@ function selectSlot(slot){
  currentSlot=slot;currentWeapon=slot===1?primaryWeapon:slot===2?'P250':'KNIFE';
  if(slot===1){ammo=ammoByWeapon[primaryWeapon].ammo;reserve=ammoByWeapon[primaryWeapon].reserve;}
  if(slot===2){ammo=pistolAmmo;reserve=pistolReserve;}
- reloading=false;$('#weaponName').textContent=currentWeapon;updateHUD();
+ reloading=false;buildViewWeapon(currentWeapon);$('#weaponName').textContent=currentWeapon;updateHUD();
 }
 const ammoByWeapon={AKR:{ammo:30,reserve:90},M4:{ammo:30,reserve:90},AWP:{ammo:5,reserve:20},SMG:{ammo:32,reserve:96}};
 function setWeapon(name){
  primaryWeapon=name;
- if(currentSlot===1){currentWeapon=name;ammo=ammoByWeapon[name].ammo;reserve=ammoByWeapon[name].reserve;}
+ if(currentSlot===1){currentWeapon=name;ammo=ammoByWeapon[name].ammo;reserve=ammoByWeapon[name].reserve;buildViewWeapon(currentWeapon);}
  $('#weaponName').textContent=currentWeapon;updateHUD();toast(`${name} куплен · слот 1`);
 }
 function updateHUD(){
