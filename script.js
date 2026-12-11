@@ -11,7 +11,7 @@ renderer.outputColorSpace = THREE.SRGBColorSpace;
 
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x9baeb1);
-scene.fog = new THREE.Fog(0x9baeb1, 32, 82);
+scene.fog = new THREE.Fog(0x9baeb1, 48, 118);
 const camera = new THREE.PerspectiveCamera(76, innerWidth/innerHeight, .1, 120);
 camera.rotation.order = 'YXZ';
 
@@ -66,11 +66,11 @@ function arch(x,z,width=5,height=4,depth=1,axis='z'){
  }
 }
 // Sandstone-inspired arena: open central courtyard, long lane, market alley and two raised site courtyards.
-const floor=new THREE.Mesh(new THREE.PlaneGeometry(70,70),mats.sand);floor.rotation.x=-Math.PI/2;floor.receiveShadow=true;scene.add(floor);
+const floor=new THREE.Mesh(new THREE.PlaneGeometry(100,100),mats.sand);floor.rotation.x=-Math.PI/2;floor.receiveShadow=true;scene.add(floor);
 // Perimeter walls and corner towers.
-block(0,2.4,-34,70,4.8,1.4,mats.stone);block(0,2.4,34,70,4.8,1.4,mats.stone);
-block(-34,2.4,0,1.4,4.8,70,mats.stone);block(34,2.4,0,1.4,4.8,70,mats.stone);
-for(const [x,z] of [[-30,-30],[30,-30],[-30,30],[30,30]]){
+block(0,2.8,-50,100,5.6,1.6,mats.stone);block(0,2.8,50,100,5.6,1.6,mats.stone);
+block(-50,2.8,0,1.6,5.6,100,mats.stone);block(50,2.8,0,1.6,5.6,100,mats.stone);
+for(const [x,z] of [[-46,-46],[46,-46],[-46,46],[46,46]]){
  block(x,3,z,5,6,5,mats.pale);roof(x,z,5.8,5.8,6.15,mats.dark);
  for(let k=-1;k<=1;k++)block(x+k*1.35,4.2,z-2.56,.55,1.2,.25,mats.dark,false);
 }
@@ -122,13 +122,73 @@ for(const [x,z,rot] of [[-13,-15,0],[13,15,Math.PI],[0,-32,0],[0,32,Math.PI]]){
  const lamp=new THREE.Mesh(new THREE.BoxGeometry(.48,.42,.48),mat(0xd5a45b));lamp.position.set(x,3.65,z);scene.add(lamp);
 }
 
-const player = {pos:new THREE.Vector3(-26,0,25),yaw:Math.PI,pitch:0,hp:100,armor:50,alive:true,credits:800,kills:0,deaths:0};
+// Expanded outer neighbourhood: low houses, alleys, fences, doors, windows and rooftop details.
+const windowMat=mat(0x34434a,.45), doorMat=mat(0x4a3022), fenceMat=mat(0x6d563e);
+function house(x,z,w,d,h=5){
+ block(x,h/2,z,w,h,d,mats.pale);
+ // Flat parapet roof and dark roof coping.
+ block(x,h+.18,z,w+.45,.36,d+.45,mats.dark,false);
+ // Front door and paired inset-looking windows on the face toward the centre.
+ const face=z>0?z-d/2-.012:z+d/2+.012;
+ block(x,1.25,face,.95,2.5,.12,doorMat,false);
+ for(const dx of [-w*.28,w*.28]){
+  block(x+dx,2.8,face,.9,1.05,.14,windowMat,false);
+  block(x+dx,2.8,face+(z>0?-.08:.08),1.08,.12,.18,mats.dark,false);
+  block(x+dx,2.8,face+(z>0?-.08:.08),.12,1.2,.18,mats.dark,false);
+ }
+ // Roof access hut and a small awning.
+ block(x+w*.24,h+.75,z,.95,1.15,.95,mats.stone,false);
+ block(x,2.85,face+(z>0?-.9:.9),2.3,.18,1.5,mat(0x9a583b),false);
+}
+function fenceLine(x1,z1,x2,z2){
+ const length=Math.hypot(x2-x1,z2-z1),steps=Math.max(2,Math.floor(length/2));
+ for(let i=0;i<=steps;i++){
+  const t=i/steps,x=x1+(x2-x1)*t,z=z1+(z2-z1)*t;
+  block(x,.85,z,.18,1.7,.18,fenceMat);
+ }
+ for(const y of [.48,1.22]){
+  const rail=block((x1+x2)/2,y,(z1+z2)/2,length,.13,.13,woodTex?mats.crate:fenceMat,false);
+  rail.rotation.y=-Math.atan2(z2-z1,x2-x1);
+ }
+}
+// Flanking houses leave broad, readable lanes through the enlarged combat space.
+house(-38,-17,9,10,5.2);house(38,-17,9,10,5.2);
+house(-38,17,9,10,5.2);house(38,17,9,10,5.2);
+house(-27,-39,8,7,4.4);house(27,-39,8,7,4.4);
+house(-27,39,8,7,4.4);house(27,39,8,7,4.4);
+// Yard fences and broken fence sections create cover without sealing the routes.
+fenceLine(-45,-31,-45,-20);fenceLine(-45,-20,-40,-20);
+fenceLine(45,-31,45,-20);fenceLine(45,-20,40,-20);
+fenceLine(-45,20,-45,31);fenceLine(-45,20,-40,20);
+fenceLine(45,20,45,31);fenceLine(45,20,40,20);
+// Rooftop vents, AC units, steps, signs and scattered street props.
+for(const [x,z] of [[-38,-17],[38,-17],[-38,17],[38,17],[-27,-39],[27,-39],[-27,39],[27,39]]){
+ block(x+2.2,5.65,z,1.3,.65,1.1,mats.dark,false);
+ block(x-2.2,.45,z+5.8,2.2,.9,1.2,mats.stone,false);
+ block(x,3.9,z+(z>0?-5.1:5.1),2.4,.22,.35,mats.dark,false);
+}
+for(let i=0;i<18;i++){
+ const x=-43+(i%6)*17.2,z=-8+Math.floor(i/6)*8;
+ const crate=block(x,.55,z,1.1,1.1,1.1,mats.crate);
+ if(i%2===0)block(x,.9,z,1.16,.12,1.16,mats.dark,false);
+}
+// Team compounds at opposite ends; central gates are open and spawn pads are kept clear.
+for(const side of [-1,1]){
+ const z=side*45;
+ block(-17,1.7,z,1,3.4,12,mats.stone);block(17,1.7,z,1,3.4,12,mats.stone);
+ block(0,2.2,side*49,34,4.4,1,mats.stone);
+ block(-17,2.3,side*39,1,4.6,1,mats.dark,false);block(17,2.3,side*39,1,4.6,1,mats.dark,false);
+ // Colored team banner on the back wall.
+ block(0,3.3,side*48.35,5,1.5,.12,side===1?mats.blue:mats.red,false);
+}
+
+const player = {pos:new THREE.Vector3(-26,0,25),yaw:0,pitch:0,hp:100,armor:50,alive:true,credits:800,kills:0,deaths:0};
 const key = {};
 let locked=false, started=false, scoreBlue=0, scoreRed=0, round=1;
 let tabOpen=false, shopOpen=false;
 const raycaster = new THREE.Raycaster();
 const bots=[];
-const teamSpawns={blue:[[-5,24],[-10,22],[5,24],[10,22]],red:[[-5,-24],[-10,-22],[5,-24],[10,-22],[0,-27]]};
+const teamSpawns={blue:[[-10,43],[-5,45],[0,43],[5,45],[10,43]],red:[[-10,-43],[-5,-45],[0,-43],[5,-45],[10,-43]]};
 
 function makeCharacter(team){
  const group=new THREE.Group();
@@ -173,7 +233,7 @@ function addBot(team,index){
 }
 for(let i=0;i<4;i++)addBot('blue',i);
 for(let i=0;i<5;i++)addBot('red',i);
-player.pos.copy(randomSafePosition(null,false));
+player.pos.copy(randomSafePosition('blue',false));
 
 function isBlocked(x,z,r=.55){
  for(const o of obstacles){
@@ -181,27 +241,24 @@ function isBlocked(x,z,r=.55){
   const pz=Math.max(o.z-o.hz,Math.min(z,o.z+o.hz));
   if((x-px)**2+(z-pz)**2<r*r)return true;
  }
- return Math.abs(x)>31||Math.abs(z)>31;
+ return Math.abs(x)>47||Math.abs(z)>47;
 }
-function randomSafePosition(team=null, avoidPlayer=true){
- // Spawn points are sampled across the playable arena, then checked against
- // every solid obstacle and nearby living character.
- for(let attempt=0;attempt<500;attempt++){
-  const x=(Math.random()-.5)*54;
-  const z=(Math.random()-.5)*54;
-  if(isBlocked(x,z,.9))continue;
-  if(avoidPlayer&&player.alive&&Math.hypot(x-player.pos.x,z-player.pos.z)<5)continue;
+function randomSafePosition(team='blue', avoidPlayer=true){
+ // Each team has a dedicated, opposite-end deployment zone. Respawns never use midfield.
+ const sign=team==='red'?-1:1;
+ const pads=teamSpawns[team||'blue'];
+ for(let attempt=0;attempt<400;attempt++){
+  const base=pads[Math.floor(Math.random()*pads.length)];
+  const x=THREE.MathUtils.clamp(base[0]+(Math.random()-.5)*3.2,-13,13);
+  const rawZ=base[1]+(Math.random()-.5)*2.4;
+  const z=sign===1?THREE.MathUtils.clamp(rawZ,39,47):THREE.MathUtils.clamp(rawZ,-47,-39);
+  if(isBlocked(x,z,.85))continue;
+  if(avoidPlayer&&player.alive&&Math.hypot(x-player.pos.x,z-player.pos.z)<3.5)continue;
   let crowded=false;
-  for(const b of bots){
-   if(b.alive&&Math.hypot(x-b.g.position.x,z-b.g.position.z)<3.2){crowded=true;break;}
-  }
+  for(const b of bots){if(b.alive&&Math.hypot(x-b.g.position.x,z-b.g.position.z)<2.2){crowded=true;break;}}
   if(!crowded)return new THREE.Vector3(x,0,z);
  }
- // Guaranteed clear fallback away from the perimeter and central cover.
- for(const [x,z] of [[-25,24],[25,24],[-25,-24],[25,-24],[0,27],[0,-27],[-27,0],[27,0]]){
-  if(!isBlocked(x,z,.9))return new THREE.Vector3(x,0,z);
- }
- return new THREE.Vector3(-26,0,25);
+ return new THREE.Vector3(0,0,sign*43);
 }
 function hasLOS(from,to){
  const a=from.clone();a.y+=1.3;
@@ -220,18 +277,29 @@ function closestEnemy(bot){
  let best=null,dist=Infinity;
  if(bot.team==='red'&&player.alive){
   const d=bot.g.position.distanceTo(player.pos);
-  if(d<dist&&d<27&&hasLOS(bot.g.position,player.pos)){best={kind:'player',pos:player.pos};dist=d;}
+  if(d<dist&&d<42&&hasLOS(bot.g.position,player.pos)){best={kind:'player',pos:player.pos};dist=d;}
  }
  for(const other of bots){
   if(!other.alive||other.team===bot.team)continue;
   const d=bot.g.position.distanceTo(other.g.position);
-  if(d<dist&&d<29&&hasLOS(bot.g.position,other.g.position)){best={kind:'bot',ref:other,pos:other.g.position};dist=d;}
+  if(d<dist&&d<44&&hasLOS(bot.g.position,other.g.position)){best={kind:'bot',ref:other,pos:other.g.position};dist=d;}
  }
  return best;
 }
 function moveToward(bot,target,dt,speed){
  const p=bot.g.position, dx=target.x-p.x,dz=target.z-p.z,dist=Math.hypot(dx,dz);
- if(dist>.01)moveEntity(p,dx/dist*speed*dt,dz/dist*speed*dt,.48);
+ if(dist>.01){
+  const nx=dx/dist,nz=dz/dist;
+  // Try a direct step, then two angled alternatives to route around cover.
+  const step=speed*dt;
+  if(!isBlocked(p.x+nx*step,p.z+nz*step,.48))moveEntity(p,nx*step,nz*step,.48);
+  else {
+   const sign=bot.strafe||1;
+   const ax=nx*.35+nz*.94*sign,az=nz*.35-nx*.94*sign;
+   if(!isBlocked(p.x+ax*step,p.z+az*step,.48))moveEntity(p,ax*step,az*step,.48);
+   else moveEntity(p,-nz*sign*step,nx*sign*step,.48);
+  }
+ }
  return dist;
 }
 function damagePlayer(amount,source){
@@ -242,7 +310,7 @@ function damagePlayer(amount,source){
  if(player.hp<=0){
   player.alive=false;player.deaths++;player.pos.set(0,-100,0);
   addFeed(`${source} выбил тебя`);
-  setTimeout(()=>{player.pos.copy(randomSafePosition(null,false));player.hp=100;player.armor=50;player.alive=true;player.credits+=300;updateHUD();toast('Ты возродился в новой точке')},2800);
+  setTimeout(()=>{player.pos.copy(randomSafePosition('blue',false));player.hp=100;player.armor=50;player.alive=true;player.credits+=300;updateHUD();toast('Ты возродился в новой точке')},2800);
  }
 }
 function damageBot(bot,amount,killer='Игрок'){
@@ -252,7 +320,7 @@ function damageBot(bot,amount,killer='Игрок'){
   bot.alive=false;bot.deaths++;bot.g.visible=false;bot.respawn=4.2;
   if(bot.team==='red'){scoreBlue++;player.kills++;player.credits+=300;addFeed(`${killer} ➜ ${bot.id}`)}
   else {scoreRed++;addFeed(`${bot.id} ➜ союзник`)}
-  updateHUD();renderBoard();
+  selectSlot(1);updateHUD();renderBoard();
   if(scoreBlue>=10||scoreRed>=10){
    round++;scoreBlue=0;scoreRed=0;player.credits+=800;
    toast(`Раунд ${round}`);resetMatchActors();updateHUD();
@@ -261,58 +329,75 @@ function damageBot(bot,amount,killer='Игрок'){
 }
 function resetMatchActors(){
  bots.forEach(b=>{b.alive=false;});
- player.hp=100;player.armor=50;player.alive=true;player.pos.copy(randomSafePosition(null,false));
+ player.hp=100;player.armor=50;player.alive=true;player.pos.copy(randomSafePosition('blue',false));
  bots.forEach(b=>{b.hp=100;b.g.visible=true;b.g.position.copy(randomSafePosition(b.team,true));b.alive=true;b.state='patrol';b.target=null;b.waypoint=null;});
 }
 function botShoot(bot,target){
  if(bot.fire>0)return;
- bot.fire=.65+Math.random()*.55;
  const distance=bot.g.position.distanceTo(target.pos);
- const accuracy=Math.max(.15,.72-distance/48);
+ bot.fire=(distance<10?.34:.58)+Math.random()*.32;
+ // Bots fire controlled bursts and become less accurate while moving or at long range.
+ const moving=bot.state==='flank'||bot.state==='push';
+ const accuracy=THREE.MathUtils.clamp(.9-distance/72-(moving?.16:0),.28,.86);
  if(Math.random()<accuracy){
-  if(target.kind==='player')damagePlayer(8+Math.random()*7,bot.id);
-  else damageBot(target.ref,12+Math.random()*10,bot.id);
+  if(target.kind==='player')damagePlayer(10+Math.random()*8,bot.id);
+  else damageBot(target.ref,14+Math.random()*12,bot.id);
  }
 }
 function updateBot(bot,dt){
  if(!bot.alive){
   bot.respawn-=dt;
-  if(bot.respawn<=0){
-   bot.g.position.copy(randomSafePosition(bot.team,true));bot.hp=100;bot.alive=true;bot.g.visible=true;bot.state='patrol';bot.fire=.5;bot.target=null;bot.waypoint=null;
-  }
+  if(bot.respawn<=0){bot.g.position.copy(randomSafePosition(bot.team,true));bot.hp=100;bot.alive=true;bot.g.visible=true;bot.state='patrol';bot.fire=.5;bot.target=null;bot.waypoint=null;}
   return;
  }
  bot.fire-=dt;bot.think-=dt;
  if(bot.think<=0){
-  bot.think=.18+Math.random()*.2;
+  bot.think=.12+Math.random()*.12;
   bot.target=closestEnemy(bot);
-  if(bot.target)bot.state='engage';
-  else if(bot.state==='engage')bot.state='patrol';
-  if(bot.state==='patrol'&&(!bot.waypoint||bot.g.position.distanceTo(bot.waypoint)<2)){
-   const sign=bot.team==='blue'?1:-1;
-   bot.waypoint=new THREE.Vector3((Math.random()-.5)*38,0,sign*(8+Math.random()*18));
+  if(bot.target){bot.state='engage';bot.lastSeen=bot.target.pos.clone();bot.lostSight=0;}
+  else if(bot.state==='engage'||bot.state==='flank'){
+   bot.lostSight=(bot.lostSight||0)+.25;
+   if(bot.lostSight>1.8){bot.state='push';bot.target=null;}
+  }
+  if(!bot.target&&(!bot.waypoint||bot.g.position.distanceTo(bot.waypoint)<2.2)){
+   // Squad advances from its own end toward the centre using different lanes.
+   const direction=bot.team==='blue'?-1:1;
+   const lane=(bot.index%3-1)*12;
+   const advance=bot.team==='blue'?(-8-Math.random()*22):(8+Math.random()*22);
+   bot.waypoint=new THREE.Vector3(lane+(Math.random()-.5)*8,0,advance);
+   bot.state='push';
   }
  }
  const p=bot.g.position;
  if(bot.target){
-  const t=bot.target;
-  const dist=p.distanceTo(t.pos);
+  const t=bot.target,dist=p.distanceTo(t.pos);
   bot.g.rotation.y=Math.atan2(t.pos.x-p.x,t.pos.z-p.z);
-  if(dist>12)moveToward(bot,t.pos,dt,bot.team==='blue'?3.2:3.0);
-  else if(dist<6){
-   // Move sideways and back instead of standing still at point blank.
+  if(bot.hp<35&&dist<13){
+   // Damaged bots fall back toward friendly territory rather than standing still.
+   const retreatZ=bot.team==='blue'?43:-43;
+   moveToward(bot,new THREE.Vector3(p.x*.35,0,retreatZ),dt,3.8);
+  }else if(dist>15){
+   bot.state='push';moveToward(bot,t.pos,dt,bot.team==='blue'?3.9:3.75);
+  }else if(dist<8){
+   bot.state='flank';
    const angle=Math.atan2(t.pos.z-p.z,t.pos.x-p.x)+Math.PI/2*bot.strafe;
-   moveEntity(p,Math.cos(angle)*2.1*dt,Math.sin(angle)*2.1*dt,.5);
-   if(Math.random()<.008)bot.strafe*=-1;
-  } else if(Math.random()<.035)bot.strafe*=-1;
-  if(dist<24&&hasLOS(p,t.pos))botShoot(bot,t);
-  else if(dist<26){ // break line of sight: reposition toward a side angle
+   moveEntity(p,Math.cos(angle)*2.8*dt,Math.sin(angle)*2.8*dt,.5);
+   if(Math.random()<.018)bot.strafe*=-1;
+  }else{
+   // Short lateral repositioning keeps bots from lining up in one predictable lane.
+   if(Math.random()<.025)bot.strafe*=-1;
+   if(bot.state!=='hold')bot.state='engage';
+   if(Math.random()<.12)moveEntity(p,Math.cos(bot.g.rotation.y+Math.PI/2)*bot.strafe*1.1*dt,Math.sin(bot.g.rotation.y+Math.PI/2)*bot.strafe*1.1*dt,.5);
+  }
+  if(dist<34&&hasLOS(p,t.pos))botShoot(bot,t);
+  else if(dist<38){
+   bot.state='flank';
    const side=new THREE.Vector3(t.pos.x-p.x,0,t.pos.z-p.z).normalize();
-   const flank=new THREE.Vector3(p.x+side.z*bot.strafe*5,0,p.z-side.x*bot.strafe*5);
-   moveToward(bot,flank,dt,2.6);
+   const flank=new THREE.Vector3(p.x+side.z*bot.strafe*7,0,p.z-side.x*bot.strafe*7);
+   moveToward(bot,flank,dt,3.1);
   }
  }else if(bot.waypoint){
-  const d=moveToward(bot,bot.waypoint,dt,1.65);
+  moveToward(bot,bot.waypoint,dt,2.25);
   bot.g.rotation.y=Math.atan2(bot.waypoint.x-p.x,bot.waypoint.z-p.z);
  }
 }
@@ -329,24 +414,36 @@ function updatePlayer(dt){
  camera.rotation.set(player.pitch,player.yaw,0,'YXZ');
 }
 const weapons={
- P250:{price:0,mag:13,reserve:52,damage:34,delay:.32,reload:1.25,spread:.012,desc:'Стартовый пистолет'},
- AKR:{price:2700,mag:30,reserve:90,damage:27,delay:.105,reload:1.8,spread:.025,desc:'Автомат · высокий урон'},
- M4:{price:3100,mag:30,reserve:90,damage:24,delay:.09,reload:1.7,spread:.019,desc:'Автомат · точная очередь'},
+ P250:{price:0,mag:13,reserve:52,damage:34,delay:.32,reload:1.25,spread:.012,desc:'Пистолет · второй слот'},
+ AKR:{price:2700,mag:30,reserve:90,damage:27,delay:.105,reload:1.8,spread:.025,desc:'Автомат · основной слот'},
+ M4:{price:3100,mag:30,reserve:90,damage:24,delay:.09,reload:1.7,spread:.019,desc:'Автомат · основной слот'},
  AWP:{price:4750,mag:5,reserve:20,damage:100,delay:1.15,reload:2.2,spread:.002,desc:'Снайперская винтовка'},
- SMG:{price:1500,mag:32,reserve:96,damage:19,delay:.075,reload:1.55,spread:.035,desc:'ПП · высокая скорострельность'}
+ SMG:{price:1500,mag:32,reserve:96,damage:19,delay:.075,reload:1.55,spread:.035,desc:'ПП · основной слот'},
+ KNIFE:{price:0,mag:0,reserve:0,damage:65,delay:.55,reload:0,spread:0,desc:'Нож · ближний бой'}
 };
-let currentWeapon='P250',ammo=13,reserve=52,lastShot=0,reloading=false;
+let primaryWeapon='AKR',currentSlot=1,currentWeapon='AKR';
+let ammo=30,reserve=90,pistolAmmo=13,pistolReserve=52,lastShot=0,reloading=false;
 const shopItems=['AKR','M4','AWP','SMG'];
+function selectSlot(slot){
+ if(![1,2,3].includes(slot))return;
+ currentSlot=slot;currentWeapon=slot===1?primaryWeapon:slot===2?'P250':'KNIFE';
+ if(slot===1){ammo=ammoByWeapon[primaryWeapon].ammo;reserve=ammoByWeapon[primaryWeapon].reserve;}
+ if(slot===2){ammo=pistolAmmo;reserve=pistolReserve;}
+ reloading=false;$('#weaponName').textContent=currentWeapon;updateHUD();
+}
+const ammoByWeapon={AKR:{ammo:30,reserve:90},M4:{ammo:30,reserve:90},AWP:{ammo:5,reserve:20},SMG:{ammo:32,reserve:96}};
 function setWeapon(name){
- currentWeapon=name;ammo=weapons[name].mag;reserve=weapons[name].reserve;reloading=false;
- $('#weaponName').textContent=name;updateHUD();toast(`${name} экипирован`);
+ primaryWeapon=name;
+ if(currentSlot===1){currentWeapon=name;ammo=ammoByWeapon[name].ammo;reserve=ammoByWeapon[name].reserve;}
+ $('#weaponName').textContent=currentWeapon;updateHUD();toast(`${name} куплен · слот 1`);
 }
 function updateHUD(){
  $('#health').textContent=Math.ceil(player.hp);$('#armor').textContent=Math.ceil(player.armor);
  $('#credits').textContent=player.credits;$('#shopCredits').textContent=player.credits;
- $('#ammo').textContent=ammo;$('#reserve').textContent=reserve;
+ $('#ammo').textContent=currentSlot===3?'—':ammo;$('#reserve').textContent=currentSlot===3?'—':reserve;
  $('#blueScore').textContent=scoreBlue;$('#redScore').textContent=scoreRed;
- $('#weaponName').textContent=currentWeapon;
+ $('#weaponName').textContent=`${currentSlot} · ${currentWeapon}`;
+ $('#weaponHint').textContent=currentSlot===3?'ЛКМ — удар ножом · 1/2/3 — смена': 'ЛКМ — огонь · R — перезарядка · 1/2/3 — смена';
 }
 function toast(text){
  const el=$('#toast');el.textContent=text;el.classList.add('show');
@@ -358,27 +455,34 @@ function addFeed(text){
  setTimeout(()=>el.remove(),4500);
 }
 function reload(){
- if(reloading||ammo===weapons[currentWeapon].mag||reserve<=0||!player.alive)return;
+ if(currentSlot===3||reloading||ammo===weapons[currentWeapon].mag||reserve<=0||!player.alive)return;
  reloading=true;toast('Перезарядка…');
- const w=weapons[currentWeapon];
- setTimeout(()=>{const need=w.mag-ammo;const take=Math.min(need,reserve);ammo+=take;reserve-=take;reloading=false;updateHUD();toast('Готово')},w.reload*1000);
+ const w=weapons[currentWeapon],slot=currentSlot;
+ setTimeout(()=>{
+  if(slot===1&&currentWeapon!=='KNIFE'){const state=ammoByWeapon[primaryWeapon],take=Math.min(w.mag-ammo,state.reserve);ammo+=take;state.ammo=ammo;state.reserve-=take;reserve=state.reserve;}
+  else if(slot===2){const take=Math.min(w.mag-pistolAmmo,pistolReserve);pistolAmmo+=take;pistolReserve-=take;ammo=pistolAmmo;reserve=pistolReserve;}
+  reloading=false;updateHUD();toast('Готово');
+ },w.reload*1000);
 }
 function playerShoot(){
  if(!locked||shopOpen||!player.alive||reloading)return;
  const w=weapons[currentWeapon],now=performance.now()/1000;
  if(now-lastShot<w.delay)return;lastShot=now;
+ if(currentSlot===3){
+  const candidates=bots.filter(b=>b.alive&&b.team==='red'&&b.g.position.distanceTo(player.pos)<2.7);
+  if(candidates.length){candidates.sort((a,b)=>a.g.position.distanceTo(player.pos)-b.g.position.distanceTo(player.pos));damageBot(candidates[0],w.damage,'Игрок · нож');$('#hitmarker').classList.add('show');setTimeout(()=>$('#hitmarker').classList.remove('show'),100);}
+  return;
+ }
  if(ammo<=0){toast('Нажми R — нет патронов');return;}
- ammo--;updateHUD();
- camera.updateMatrixWorld(true);
+ ammo--;
+ if(currentSlot===1){ammoByWeapon[primaryWeapon].ammo=ammo;}
+ else {pistolAmmo=ammo;}
+ updateHUD();camera.updateMatrixWorld(true);
  raycaster.setFromCamera(new THREE.Vector2((Math.random()-.5)*w.spread,(Math.random()-.5)*w.spread),camera);
  const targets=[];
  bots.forEach(b=>{if(b.alive&&b.team==='red'){b.g.traverse(o=>{if(o.isMesh)targets.push(o)})}});
- raycaster.far=90;
- const hit=raycaster.intersectObjects(targets,false)[0];
- if(hit){
-  const bot=bots.find(b=>b.team==='red'&&b.alive&&b.g.getObjectById(hit.object.id));
-  if(bot){$('#hitmarker').classList.remove('show');void $('#hitmarker').offsetWidth;$('#hitmarker').classList.add('show');damageBot(bot,w.damage);}
- }
+ raycaster.far=90;const hit=raycaster.intersectObjects(targets,false)[0];
+ if(hit){const bot=bots.find(b=>b.team==='red'&&b.alive&&b.g.getObjectById(hit.object.id));if(bot){$('#hitmarker').classList.remove('show');void $('#hitmarker').offsetWidth;$('#hitmarker').classList.add('show');damageBot(bot,w.damage);}}
  if(ammo===0)toast('Магазин пуст — R для перезарядки');
 }
 function openShop(){
@@ -411,6 +515,9 @@ document.addEventListener('keydown',e=>{
  if(['KeyW','KeyA','KeyS','KeyD','ShiftLeft','ShiftRight','Space'].includes(e.code))e.preventDefault();
  key[e.code]=true;
  if(e.code==='KeyR'&&!e.repeat)reload();
+ if(e.code==='Digit1'&&!e.repeat)selectSlot(1);
+ if(e.code==='Digit2'&&!e.repeat)selectSlot(2);
+ if(e.code==='Digit3'&&!e.repeat)selectSlot(3);
  if(e.code==='KeyB'&&!e.repeat){if(shopOpen)closeShop();else openShop();}
  if(e.code==='Tab'){e.preventDefault();toggleBoard(true);}
 });
@@ -433,4 +540,4 @@ function animate(){
 }
 animate();
 addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)});
-updateHUD();renderBoard();
+selectSlot(1);updateHUD();renderBoard();
