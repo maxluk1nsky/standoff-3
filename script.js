@@ -52,7 +52,7 @@ for(const [x,z] of [[-27,-27],[27,-27],[-27,27],[27,27]]){
 // non-colliding decorative wall bands
 for(let z=-28;z<=28;z+=8) block(-32.15,2,z,.15,2.8,1,mats.pale,false);
 
-const player = {pos:new THREE.Vector3(0,0,25),yaw:Math.PI,pitch:0,hp:100,armor:50,alive:true,credits:800,kills:0,deaths:0};
+const player = {pos:new THREE.Vector3(-26,0,25),yaw:Math.PI,pitch:0,hp:100,armor:50,alive:true,credits:800,kills:0,deaths:0};
 const key = {};
 let locked=false, started=false, scoreBlue=0, scoreRed=0, round=1;
 let tabOpen=false, shopOpen=false;
@@ -63,21 +63,47 @@ const teamSpawns={blue:[[-5,24],[-10,22],[5,24],[10,22]],red:[[-5,-24],[-10,-22]
 function makeCharacter(team){
  const group=new THREE.Group();
  const uniform=team==='blue'?mats.blue:mats.red;
- const body=new THREE.Mesh(new THREE.CapsuleGeometry(.38,.78,4,8),uniform);body.position.y=.92;body.castShadow=true;group.add(body);
- const vest=new THREE.Mesh(new THREE.BoxGeometry(.62,.55,.3),mat(team==='blue'?0x1b4c70:0x682b27));vest.position.set(0,1.02,-.015);group.add(vest);
- const head=new THREE.Mesh(new THREE.SphereGeometry(.25,14,12),mats.skin);head.position.y=1.67;head.castShadow=true;group.add(head);
- const helmet=new THREE.Mesh(new THREE.SphereGeometry(.29,12,8,0,Math.PI*2,0,Math.PI/2),mat(team==='blue'?0x193e59:0x542522));helmet.position.y=1.78;group.add(helmet);
- const gun=block(0,0,0,.12,.12,.8,mats.black,false);gun.position.set(0,1.18,-.48);group.add(gun);
+ const darkUniform=mat(team==='blue'?0x183e58:0x55231f);
+ const limbMat=mat(team==='blue'?0x245d83:0x7d302b);
+ const body=new THREE.Mesh(new THREE.BoxGeometry(.62,.72,.34),uniform);
+ body.position.y=1.12;body.castShadow=true;group.add(body);
+ const vest=new THREE.Mesh(new THREE.BoxGeometry(.68,.48,.39),darkUniform);
+ vest.position.set(0,1.18,-.015);vest.castShadow=true;group.add(vest);
+ // Shoulder pads and arms.
+ for(const side of [-1,1]){
+  const shoulder=new THREE.Mesh(new THREE.SphereGeometry(.19,8,7),uniform);
+  shoulder.position.set(side*.4,1.35,0);group.add(shoulder);
+  const arm=new THREE.Mesh(new THREE.CapsuleGeometry(.105,.48,3,6),limbMat);
+  arm.position.set(side*.43,1.02,-.04);arm.rotation.z=side*-.12;arm.castShadow=true;group.add(arm);
+  const leg=new THREE.Mesh(new THREE.CapsuleGeometry(.13,.5,3,6),darkUniform);
+  leg.position.set(side*.17,.43,0);leg.castShadow=true;group.add(leg);
+  const boot=new THREE.Mesh(new THREE.BoxGeometry(.25,.15,.38),mats.black);
+  boot.position.set(side*.17,.12,-.07);group.add(boot);
+ }
+ const head=new THREE.Mesh(new THREE.SphereGeometry(.23,12,10),mats.skin);
+ head.position.y=1.72;head.castShadow=true;group.add(head);
+ const helmet=new THREE.Mesh(new THREE.SphereGeometry(.29,12,8,0,Math.PI*2,0,Math.PI/2),mat(team==='blue'?0x193e59:0x542522));
+ helmet.position.y=1.83;group.add(helmet);
+ const visor=new THREE.Mesh(new THREE.BoxGeometry(.3,.08,.08),mats.black);
+ visor.position.set(0,1.75,-.21);group.add(visor);
+ // Visible rifle with stock, barrel and magazine.
+ const rifle=new THREE.Group();
+ const receiver=new THREE.Mesh(new THREE.BoxGeometry(.14,.14,.62),mats.black);receiver.position.z=-.42;rifle.add(receiver);
+ const barrel=new THREE.Mesh(new THREE.CylinderGeometry(.025,.025,.42,8),mat(0x42484e));barrel.rotation.x=Math.PI/2;barrel.position.set(0,.01,-.92);rifle.add(barrel);
+ const stock=new THREE.Mesh(new THREE.BoxGeometry(.12,.12,.24),darkUniform);stock.position.z=-.04;rifle.add(stock);
+ const mag=new THREE.Mesh(new THREE.BoxGeometry(.09,.24,.12),mat(0x30363b));mag.position.set(0,-.16,-.45);rifle.add(mag);
+ rifle.position.set(.13,1.2,-.25);group.add(rifle);
  group.userData.body=body;
  return group;
 }
 function addBot(team,index){
- const g=makeCharacter(team);const spawn=teamSpawns[team][index];
- g.position.set(spawn[0],0,spawn[1]);scene.add(g);
+ const g=makeCharacter(team);const spawn=randomSafePosition(team,false);
+ g.position.copy(spawn);scene.add(g);
  bots.push({id:`${team}-${index}`,team,index,g,hp:100,alive:true,state:'patrol',target:null,waypoint:null,think:Math.random()*.4,fire:Math.random(),strafe:Math.random()<.5?-1:1,patrolAngle:Math.random()*6.28,kills:0,deaths:0,respawn:0});
 }
 for(let i=0;i<4;i++)addBot('blue',i);
 for(let i=0;i<5;i++)addBot('red',i);
+player.pos.copy(randomSafePosition(null,false));
 
 function isBlocked(x,z,r=.55){
  for(const o of obstacles){
@@ -86,6 +112,26 @@ function isBlocked(x,z,r=.55){
   if((x-px)**2+(z-pz)**2<r*r)return true;
  }
  return Math.abs(x)>31||Math.abs(z)>31;
+}
+function randomSafePosition(team=null, avoidPlayer=true){
+ // Spawn points are sampled across the playable arena, then checked against
+ // every solid obstacle and nearby living character.
+ for(let attempt=0;attempt<500;attempt++){
+  const x=(Math.random()-.5)*56;
+  const z=(Math.random()-.5)*56;
+  if(isBlocked(x,z,.9))continue;
+  if(avoidPlayer&&player.alive&&Math.hypot(x-player.pos.x,z-player.pos.z)<5)continue;
+  let crowded=false;
+  for(const b of bots){
+   if(b.alive&&Math.hypot(x-b.g.position.x,z-b.g.position.z)<3.2){crowded=true;break;}
+  }
+  if(!crowded)return new THREE.Vector3(x,0,z);
+ }
+ // Guaranteed clear fallback away from the perimeter and central cover.
+ for(const [x,z] of [[-25,24],[25,24],[-25,-24],[25,-24],[0,27],[0,-27],[-27,0],[27,0]]){
+  if(!isBlocked(x,z,.9))return new THREE.Vector3(x,0,z);
+ }
+ return new THREE.Vector3(-26,0,25);
 }
 function hasLOS(from,to){
  const a=from.clone();a.y+=1.3;
@@ -126,7 +172,7 @@ function damagePlayer(amount,source){
  if(player.hp<=0){
   player.alive=false;player.deaths++;player.pos.set(0,-100,0);
   addFeed(`${source} выбил тебя`);
-  setTimeout(()=>{player.pos.set(0,0,25);player.hp=100;player.armor=50;player.alive=true;player.credits+=300;updateHUD();toast('Ты возродился')},2800);
+  setTimeout(()=>{player.pos.copy(randomSafePosition(null,false));player.hp=100;player.armor=50;player.alive=true;player.credits+=300;updateHUD();toast('Ты возродился в новой точке')},2800);
  }
 }
 function damageBot(bot,amount,killer='Игрок'){
@@ -144,8 +190,9 @@ function damageBot(bot,amount,killer='Игрок'){
  }
 }
 function resetMatchActors(){
- player.pos.set(0,0,25);player.hp=100;player.armor=50;player.alive=true;
- bots.forEach(b=>{b.alive=true;b.hp=100;b.g.visible=true;const sp=teamSpawns[b.team][b.index];b.g.position.set(sp[0],0,sp[1]);b.state='patrol';});
+ bots.forEach(b=>{b.alive=false;});
+ player.hp=100;player.armor=50;player.alive=true;player.pos.copy(randomSafePosition(null,false));
+ bots.forEach(b=>{b.hp=100;b.g.visible=true;b.g.position.copy(randomSafePosition(b.team,true));b.alive=true;b.state='patrol';b.target=null;b.waypoint=null;});
 }
 function botShoot(bot,target){
  if(bot.fire>0)return;
@@ -161,7 +208,7 @@ function updateBot(bot,dt){
  if(!bot.alive){
   bot.respawn-=dt;
   if(bot.respawn<=0){
-   const sp=teamSpawns[bot.team][bot.index];bot.g.position.set(sp[0],0,sp[1]);bot.hp=100;bot.alive=true;bot.g.visible=true;bot.state='patrol';bot.fire=.5;
+   bot.g.position.copy(randomSafePosition(bot.team,true));bot.hp=100;bot.alive=true;bot.g.visible=true;bot.state='patrol';bot.fire=.5;bot.target=null;bot.waypoint=null;
   }
   return;
  }
