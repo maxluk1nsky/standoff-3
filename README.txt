@@ -1,15 +1,9 @@
-TACTICAL ARENA WEB
-==================
+TACTICAL ARENA — Sandstone-inspired 3D browser prototype
 
-Files:
-- index.html
-- style.css
-- script.js
+Запуск: откройте index.html через локальный сервер (например, VS Code Live Server). Нужен интернет для загрузки Three.js.
 
-Run:
-Open index.html in a modern browser while connected to the internet.
-Three.js is loaded from jsDelivr.
+Обновление карты: большая песчаная арена в стиле Sandstone с центральным проходом, рыночной аллеей, двумя площадками, арками, балконами, навесами, башнями, бочками, ящиками, растениями и процедурными текстурами песка, штукатурки, камня и дерева. Текстуры создаются прямо в браузере.
 
-This version uses low-poly 3D soldier models assembled from Three.js meshes.
-Player and bot spawn positions are randomized across the playable map and checked
-against wall/cover collision bounds to avoid spawning inside solid geometry.
+Управление: WASD — ходьба, мышь — обзор, ЛКМ — стрельба, R — перезарядка, B — магазин, Shift — бег, TAB — таблица.
+
+Это самостоятельная фанатская мини-игра, не оригинальная карта или ассеты Standoff 2.

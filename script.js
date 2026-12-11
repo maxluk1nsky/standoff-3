@@ -23,34 +23,104 @@ Object.assign(sun.shadow.camera,{left:-40,right:40,top:40,bottom:-40});
 scene.add(sun);
 
 const mat = (c, r=1) => new THREE.MeshStandardMaterial({color:c, roughness:r});
-const mats = {
- sand:mat(0xc9a477), stone:mat(0xb78b5e), pale:mat(0xd0ad7f),
- dark:mat(0x69543e), crate:mat(0x866342), blue:mat(0x2679b8),
- red:mat(0xb83d35), skin:mat(0xd3a47e), black:mat(0x20252b)
+// Procedural tiling materials: generated locally, so the map has texture without external assets.
+function proceduralTexture(base, speckle, count=1800, size=512){
+ const c=document.createElement('canvas');c.width=c.height=size;const ctx=c.getContext('2d');
+ ctx.fillStyle=base;ctx.fillRect(0,0,size,size);
+ let seed=17;const rand=()=>{seed=(seed*9301+49297)%233280;return seed/233280};
+ for(let i=0;i<count;i++){
+  const x=rand()*size,y=rand()*size,r=.4+rand()*3.2;
+  ctx.globalAlpha=.08+rand()*.22;ctx.fillStyle=speckle;
+  ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.fill();
+ }
+ ctx.globalAlpha=1;
+ const tex=new THREE.CanvasTexture(c);tex.wrapS=tex.wrapT=THREE.RepeatWrapping;tex.colorSpace=THREE.SRGBColorSpace;return tex;
+}
+const sandTex=proceduralTexture('#b99668','#6f5639',4200), plasterTex=proceduralTexture('#c9a77d','#806344',2400), stoneTex=proceduralTexture('#92775a','#443a30',1800), woodTex=proceduralTexture('#765338','#2d2118',1500);
+sandTex.repeat.set(8,8);plasterTex.repeat.set(2,2);stoneTex.repeat.set(2,2);woodTex.repeat.set(1,2);
+const mats={
+ sand:new THREE.MeshStandardMaterial({map:sandTex,color:0xffffff,roughness:1}),
+ stone:new THREE.MeshStandardMaterial({map:plasterTex,color:0xffffff,roughness:.96}),
+ pale:new THREE.MeshStandardMaterial({map:plasterTex,color:0xe1c49b,roughness:.96}),
+ dark:new THREE.MeshStandardMaterial({map:stoneTex,color:0xffffff,roughness:1}),
+ crate:new THREE.MeshStandardMaterial({map:woodTex,color:0xffffff,roughness:1}),
+ blue:mat(0x2679b8),red:mat(0xb83d35),skin:mat(0xd3a47e),black:mat(0x20252b)
 };
-const obstacles = [];
+const obstacles=[];
 function block(x,y,z,w,h,d,material,collide=true){
- const mesh = new THREE.Mesh(new THREE.BoxGeometry(w,h,d),material);
- mesh.position.set(x,y,z); mesh.castShadow=true; mesh.receiveShadow=true; scene.add(mesh);
- if(collide) obstacles.push({x,z,hx:w/2,hz:d/2});
- return mesh;
+ const mesh=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),material);
+ mesh.position.set(x,y,z);mesh.castShadow=true;mesh.receiveShadow=true;scene.add(mesh);
+ if(collide)obstacles.push({x,z,hx:w/2,hz:d/2});return mesh;
 }
-const floor = new THREE.Mesh(new THREE.PlaneGeometry(70,70),mats.sand);
-floor.rotation.x=-Math.PI/2; floor.receiveShadow=true; scene.add(floor);
-// perimeter and recognizable lanes
-block(0,2,-33,68,4,1.5,mats.stone); block(0,2,33,68,4,1.5,mats.stone);
-block(-33,2,0,1.5,4,66,mats.stone); block(33,2,0,1.5,4,66,mats.stone);
-block(0,1.4,0,8,2.8,5,mats.pale);
-block(-12,1.4,-10,5,2.8,3,mats.stone); block(12,1.4,10,5,2.8,3,mats.stone);
-block(-17,1.1,1,3,2.2,9,mats.pale); block(17,1.1,-1,3,2.2,9,mats.pale);
-block(-7,1.2,16,7,2.4,3,mats.stone); block(8,1.2,-16,7,2.4,3,mats.stone);
-block(-23,1.6,-18,4,3.2,4,mats.dark); block(23,1.6,18,4,3.2,4,mats.dark);
-for(const [x,z] of [[-5,-13],[5,13],[-14,13],[14,-13],[-25,0],[25,0],[0,24],[0,-24]]) block(x,.7,z,2,1.4,2,mats.crate);
-for(const [x,z] of [[-27,-27],[27,-27],[-27,27],[27,27]]){
- const p=new THREE.Mesh(new THREE.CylinderGeometry(.8,1,4,8),mats.dark);p.position.set(x,2,z);p.castShadow=true;scene.add(p);
+function roof(x,z,w,d,y=5,material=mats.dark){return block(x,y,z,w,.45,d,material,false)}
+function arch(x,z,width=5,height=4,depth=1,axis='z'){
+ // A broad walk-through arch: side piers and a heavy lintel leave the centre open.
+ if(axis==='z'){
+  block(x-width/2+.42,height/2,z, .84,height,depth,mats.stone);
+  block(x+width/2-.42,height/2,z, .84,height,depth,mats.stone);
+  block(x,height-.42,z,width,.84,depth,mats.pale);
+ }else{
+  block(x,height/2,z-width/2+.42,depth,height,.84,mats.stone);
+  block(x,height/2,z+width/2-.42,depth,height,.84,mats.stone);
+  block(x,height-.42,z,depth,.84,width,mats.pale);
+ }
 }
-// non-colliding decorative wall bands
-for(let z=-28;z<=28;z+=8) block(-32.15,2,z,.15,2.8,1,mats.pale,false);
+// Sandstone-inspired arena: open central courtyard, long lane, market alley and two raised site courtyards.
+const floor=new THREE.Mesh(new THREE.PlaneGeometry(70,70),mats.sand);floor.rotation.x=-Math.PI/2;floor.receiveShadow=true;scene.add(floor);
+// Perimeter walls and corner towers.
+block(0,2.4,-34,70,4.8,1.4,mats.stone);block(0,2.4,34,70,4.8,1.4,mats.stone);
+block(-34,2.4,0,1.4,4.8,70,mats.stone);block(34,2.4,0,1.4,4.8,70,mats.stone);
+for(const [x,z] of [[-30,-30],[30,-30],[-30,30],[30,30]]){
+ block(x,3,z,5,6,5,mats.pale);roof(x,z,5.8,5.8,6.15,mats.dark);
+ for(let k=-1;k<=1;k++)block(x+k*1.35,4.2,z-2.56,.55,1.2,.25,mats.dark,false);
+}
+// Central courtyard and the iconic long mid passage.
+block(-13,2.1,0,1.2,4.2,18,mats.stone);block(13,2.1,0,1.2,4.2,18,mats.stone);
+arch(-13,0,5,4.2,1.2,'x');arch(13,0,5,4.2,1.2,'x');
+block(0,1.45,-11,7,2.9,1.1,mats.pale);block(0,1.45,11,7,2.9,1.1,mats.pale);
+// Mid cover: low stone planters, stacked crates and a central fountain-like plinth.
+block(0,.65,0,3.8,1.3,3.8,mats.dark);
+block(-7,.55,-4,3.2,1.1,1.3,mats.pale);block(7,.55,4,3.2,1.1,1.3,mats.pale);
+// A-site: raised courtyard to the west, with steps, market facade and awnings.
+block(-23,.35,-17,16,.7,17,mats.pale,false);
+for(let i=0;i<4;i++)block(-29+i*1.25,.25,-8-i*.05,1,.5,2.2,mats.dark,false);
+block(-27,2,-23,10,4,1.2,mats.stone);block(-32,2,-18,1.2,4,10,mats.stone);block(-22,2,-18,1.2,4,10,mats.stone);
+arch(-27,-23,4,3.4,1.3,'z');
+block(-27,4.2,-16,11,.35,5,mats.dark,false); // shaded market awning
+for(let x=-31;x<=-23;x+=2)block(x,2.8,-13,.16,3,.16,mats.dark,false);
+block(-21,.8,-26,3,1.6,3,mats.crate);block(-30,.65,-27,2,1.3,2,mats.crate);
+// B-site: enclosed eastern courtyard, arches, balcony and stacked cover.
+block(23,.3,18,16,.6,17,mats.pale,false);
+block(19,2,24,1.2,4,12,mats.stone);block(29,2,24,1.2,4,12,mats.stone);block(24,2,30,11,4,1.2,mats.stone);
+arch(24,18,5,3.8,1.2,'z');
+block(24,4.3,12,12,.45,5,mats.dark,false);block(24,4.8,14,12,.25,1,mats.pale,false);
+block(18,.8,15,2,1.6,2,mats.crate);block(28,.8,22,2.4,1.6,2.4,mats.crate);block(24,.65,27,3,1.3,1.5,mats.dark);
+// North long lane: broken walls, a two-storey sandstone building and a balcony.
+block(-8,2,-25,12,4,1.1,mats.stone);block(8,2,-25,12,4,1.1,mats.stone);
+arch(0,-25,6,3.7,1.2,'z');
+block(9,2.6,-31,10,5.2,1.2,mats.pale);block(14,2.6,-27,1.2,5.2,8,mats.pale);
+roof(9,-30,11,4.5,5.4,mats.dark);block(9,4.2,-29.25,8,.35,.3,mats.dark,false);
+// South alley / market stalls with cloth canopies and support poles.
+block(-8,1.8,25,11,3.6,1,mats.stone);block(8,1.8,25,11,3.6,1,mats.stone);
+for(const x of [-15,-9,7,13]){block(x,2.8,20,.18,3,.18,mats.dark,false);block(x,2.8,28,.18,3,.18,mats.dark,false);}
+const canopy1=block(-12,4,24,7,.18,9,mat(0xa34e36),false);canopy1.rotation.z=.04;
+const canopy2=block(10,4,24,7,.18,9,mat(0xc29a56),false);canopy2.rotation.z=-.04;
+// Decorative barrels, pots, rubble, lamps, wall trim and tiled floor strips.
+function cylinder(x,y,z,rt,rb,h,material,sides=10){const m=new THREE.Mesh(new THREE.CylinderGeometry(rt,rb,h,sides),material);m.position.set(x,y,z);m.castShadow=true;m.receiveShadow=true;scene.add(m);return m;}
+for(const [x,z] of [[-18,-7],[-30,-12],[16,8],[30,15],[-7,29],[5,29]]){cylinder(x,.65,z,.55,.62,1.3,mats.crate,12);cylinder(x,1.32,z,.57,.57,.12,mats.dark,12);}
+for(const [x,z] of [[-18,-22],[-31,-20],[17,27],[31,8],[-4,17],[5,-17]]){
+ cylinder(x,.35,z,.48,.62,.7,mat(0x9b6845),9);
+ const plant=new THREE.Mesh(new THREE.SphereGeometry(.55,7,5),mat(0x657447));plant.position.set(x,.95,z);plant.scale.y=.7;scene.add(plant);
+}
+for(let z=-30;z<=30;z+=6){block(-33.15,3,z,.12,.25,2.4,mats.dark,false);block(33.15,3,z,.12,.25,2.4,mats.dark,false);}
+for(const [x,z] of [[-5,-8],[5,8],[-19,3],[19,-3]]){
+ block(x,.12,z,3,.24,1.2,mats.dark,false);block(x,.25,z,.15,.25,1.25,mats.pale,false);
+}
+// Wall lanterns and small stone details.
+for(const [x,z,rot] of [[-13,-15,0],[13,15,Math.PI],[0,-32,0],[0,32,Math.PI]]){
+ const pole=cylinder(x,2.3,z,.09,.12,2.4,mats.dark,8);pole.rotation.z=.05;
+ const lamp=new THREE.Mesh(new THREE.BoxGeometry(.48,.42,.48),mat(0xd5a45b));lamp.position.set(x,3.65,z);scene.add(lamp);
+}
 
 const player = {pos:new THREE.Vector3(-26,0,25),yaw:Math.PI,pitch:0,hp:100,armor:50,alive:true,credits:800,kills:0,deaths:0};
 const key = {};
@@ -117,8 +187,8 @@ function randomSafePosition(team=null, avoidPlayer=true){
  // Spawn points are sampled across the playable arena, then checked against
  // every solid obstacle and nearby living character.
  for(let attempt=0;attempt<500;attempt++){
-  const x=(Math.random()-.5)*56;
-  const z=(Math.random()-.5)*56;
+  const x=(Math.random()-.5)*54;
+  const z=(Math.random()-.5)*54;
   if(isBlocked(x,z,.9))continue;
   if(avoidPlayer&&player.alive&&Math.hypot(x-player.pos.x,z-player.pos.z)<5)continue;
   let crowded=false;
@@ -247,7 +317,8 @@ function updateBot(bot,dt){
  }
 }
 function updatePlayer(dt){
- if(!player.alive||shopOpen||tabOpen)return;
+ if(!player.alive)return;
+ if(shopOpen||tabOpen){camera.position.set(player.pos.x,1.68,player.pos.z);camera.rotation.set(player.pitch,player.yaw,0,'YXZ');return;}
  const forward=new THREE.Vector3(-Math.sin(player.yaw),0,-Math.cos(player.yaw));
  const right=new THREE.Vector3(Math.cos(player.yaw),0,-Math.sin(player.yaw));
  const v=new THREE.Vector3();
@@ -337,6 +408,7 @@ function renderBoard(){
 }
 function toggleBoard(show){tabOpen=show;$('#scoreboard').classList.toggle('hidden',!show);if(show)renderBoard();}
 document.addEventListener('keydown',e=>{
+ if(['KeyW','KeyA','KeyS','KeyD','ShiftLeft','ShiftRight','Space'].includes(e.code))e.preventDefault();
  key[e.code]=true;
  if(e.code==='KeyR'&&!e.repeat)reload();
  if(e.code==='KeyB'&&!e.repeat){if(shopOpen)closeShop();else openShop();}
